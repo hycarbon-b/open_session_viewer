@@ -1,9 +1,44 @@
 // UI. md.js (esc, md) and model.js are prepended at build time.
+// mount(root, opt) fills one viewer. openViewer() opens it as a fullscreen layer.
 /* global esc, md, buildReply, groupLabel, shortPath, countLines */
-(() => {
+const SHELL = [
+"<div id=\"prog\"></div>",
+"<header class=\"bar\"><button type=\"button\" id=\"b-side\" class=\"ico\" title=\"Sidebar\">☰</button>",
+"<div class=\"id\"><div class=\"nm\" id=\"title\">Session</div><div class=\"sub\" id=\"meta\"></div></div>",
+"<div class=\"tools\">",
+"<input type=\"search\" id=\"q\" placeholder=\"Search\" autocomplete=\"off\">",
+"<span id=\"cnt\"></span>",
+"<button type=\"button\" id=\"b-prev\" title=\"Previous\">↑</button>",
+"<button type=\"button\" id=\"b-next\" title=\"Next\">↓</button>",
+"<button type=\"button\" data-f=\"thinking\" class=\"on\">Thinking</button>",
+"<button type=\"button\" data-f=\"system\">System</button>",
+"<button type=\"button\" id=\"b-rep\" title=\"Unfold or fold every reply\">Replies</button>",
+"<button type=\"button\" id=\"b-all\" title=\"Expand or collapse step details\">Details</button>",
+"<button type=\"button\" id=\"b-open\">Open</button>",
+"<input type=\"file\" id=\"file\" accept=\".jsonl,.json,.txt\" hidden>",
+"<button type=\"button\" id=\"b-theme\" title=\"Theme\">◐</button>",
+"<button type=\"button\" id=\"b-close\" class=\"close\" title=\"Close\" hidden>×</button>",
+"</div></header>",
+"<main><aside id=\"aside\">",
+"<div class=\"tabs\"><button type=\"button\" id=\"t-ses\" class=\"on\">Sessions</button><button type=\"button\" id=\"t-turn\">Prompts</button></div>",
+"<input type=\"search\" id=\"side-f\" placeholder=\"Filter\" autocomplete=\"off\">",
+"<div id=\"side-l\"></div></aside>",
+"<div id=\"sc\"><div id=\"sp\"></div>",
+"<div id=\"empty\"><div><h2>Drop a session here</h2><p>Drop a rollout jsonl file, choose Open, or paste its contents.</p></div></div>",
+"</div></main><div id=\"drop\">Drop to open</div>",
+].join("");
+
+function mount(root, opt) {
 "use strict";
-const $ = (s) => document.querySelector(s);
+opt = opt || {};
+root.classList.add("osv");
+root.innerHTML = SHELL;
+const $ = (s) => root.querySelector(s);
+const dropL = [];
+const on = (el, ev, fn, o) => { el.addEventListener(ev, fn, o); dropL.push(() => el.removeEventListener(ev, fn, o)); };
+const top = () => { const m = document.querySelector(".osv.modal"); return root.isConnected && (!m || m === root); };
 const sc = $("#sc"), sp = $("#sp"), emptyEl = $("#empty");
+if (opt.mode === "modal") $("#b-close").hidden = false;
 
 const S = {
   items: [], turnInfo: [], meta: null, name: "", ms: null, loading: false,
@@ -387,8 +422,8 @@ function measure(top) {
   if (drift) sc.scrollTop = top + drift;
   schedule();
 }
-sc.addEventListener("scroll", schedule, { passive: true });
-addEventListener("resize", schedule);
+on(sc, "scroll", schedule, { passive: true });
+on(window, "resize", schedule);
 
 function redrawRow(i) {
   const el = nodes.get(i);
@@ -539,7 +574,7 @@ let qt = 0;
 $("#q").addEventListener("input", () => { clearTimeout(qt); qt = setTimeout(() => runSearch(true), 200); });
 $("#q").addEventListener("keydown", (e) => {
   if (e.key === "Enter") { e.preventDefault(); go(S.mi + (e.shiftKey ? -1 : 1)); }
-  if (e.key === "Escape") { e.target.value = ""; runSearch(false); e.target.blur(); }
+  if (e.key === "Escape") { e.stopPropagation(); e.target.value = ""; runSearch(false); e.target.blur(); }
 });
 $("#b-next").onclick = () => go(S.mi + 1);
 $("#b-prev").onclick = () => go(S.mi - 1);
@@ -551,15 +586,18 @@ function gotoPrompt(n) {
   const idx = S.rows.findIndex((r) => r.key === o.key);
   if (idx >= 0) { sc.scrollTop = offsetOf(idx); schedule(); }
 }
-addEventListener("keydown", (e) => {
+on(window, "keydown", (e) => {
+  if (!top()) return;
+  if (e.key === "Escape" && opt.mode === "modal") { if (opt.close) opt.close(); return; }
   if (/INPUT|TEXTAREA/.test(document.activeElement.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (opt.mode === "modal" && !root.contains(document.activeElement) && document.activeElement !== document.body) return;
   if (e.key === "/") { e.preventDefault(); $("#q").focus(); }
   else if (e.key === "j") gotoPrompt(Math.max(1, S.curPrompt) + (S.curPrompt < 1 ? 0 : 1));
   else if (e.key === "k") gotoPrompt(S.curPrompt - 1);
 });
 
 // ---------- toolbar ----------
-document.querySelectorAll("[data-f]").forEach((b) => (b.onclick = () => {
+root.querySelectorAll("[data-f]").forEach((b) => (b.onclick = () => {
   const k = b.dataset.f;
   S.f[k] = !S.f[k];
   b.classList.toggle("on", S.f[k]);
@@ -570,7 +608,6 @@ $("#b-rep").onclick = () => {
   const open = S.allReplies !== true;
   S.allReplies = open;
   for (const k of [...S.choice.keys()]) if (k[0] === "r") S.choice.delete(k);
-  $("#b-rep").textContent = open ? "Fold replies" : "Unfold replies";
   $("#b-rep").classList.toggle("on", open);
   rebuild();
 };
@@ -578,15 +615,14 @@ $("#b-all").onclick = () => {
   S.allDetails = !S.allDetails;
   for (const k of [...S.choice.keys()]) if (k[0] !== "r" && k[0] !== "c") S.choice.delete(k);
   HM.clear();
-  $("#b-all").textContent = S.allDetails ? "Collapse details" : "Expand details";
   $("#b-all").classList.toggle("on", S.allDetails);
   rebuild();
 };
 $("#b-theme").onclick = () => {
-  const r = document.documentElement;
-  const dark = r.dataset.theme ? r.dataset.theme === "dark" : matchMedia("(prefers-color-scheme:dark)").matches;
-  r.dataset.theme = dark ? "light" : "dark";
+  const dark = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme:dark)").matches;
+  root.dataset.theme = dark ? "light" : "dark";
 };
+if (opt.close) $("#b-close").onclick = () => opt.close();
 $("#b-side").onclick = () => $("#aside").classList.toggle("hide");
 
 // ---------- sidebar ----------
@@ -636,12 +672,15 @@ $("#side-l").addEventListener("click", (e) => {
 // ---------- header meta ----------
 function renderMeta() {
   const m = S.meta;
-  if (!m) { $("#meta").innerHTML = ""; return; }
+  $("#title").textContent = S.name || "Session";
+  const meta = $("#meta");
+  if (!m) { meta.textContent = ""; meta.removeAttribute("title"); return; }
   const t = m.tokens;
-  const parts = [["", S.name], ["model", m.model], ["cwd", m.cwd], ["prompts", S.outline.length], ["turns", m.turns],
-    ["time", m.startedAt ? new Date(m.startedAt).toLocaleString([], { hour12: false }) + (m.endedAt ? " (" + fdur(m.endedAt - m.startedAt) + ")" : "") : ""],
-    ["tokens", t ? fnum(t.total_tokens) + " (cached " + fnum(t.cached_input_tokens || 0) + ")" : ""], ["parse", S.ms != null ? S.ms + "ms" : ""]];
-  $("#meta").innerHTML = parts.filter((p) => p[1] !== "" && p[1] != null).map((p) => "<span>" + (p[0] ? p[0] + " " : "") + "<b>" + esc(p[1]) + "</b></span>").join("");
+  const cwd = m.cwd ? m.cwd.split(/[\\/]/).filter(Boolean).slice(-2).join("/") : "";
+  const dur = m.startedAt && m.endedAt ? fdur(m.endedAt - m.startedAt) : "";
+  const bits = [m.model, cwd, S.outline.length ? plural(S.outline.length, "prompt") : "", m.turns ? plural(m.turns, "turn") : "", dur, t ? fnum(t.total_tokens) + " tokens" : ""];
+  meta.textContent = bits.filter(Boolean).join(" · ");
+  meta.title = [m.cwd, m.startedAt ? new Date(m.startedAt).toLocaleString([], { hour12: false }) : ""].filter(Boolean).join("\n");
 }
 
 // ---------- loading ----------
@@ -650,13 +689,14 @@ function reset(name) {
   if (worker) worker.terminate();
   S.items = []; S.rows = []; S.turnInfo = []; S.meta = null; S.name = name; S.ms = null; S.outline = [];
   S.choice.clear(); S.allReplies = null; S.allDetails = false; S.loading = true; S.curPrompt = -1;
-  $("#b-rep").textContent = "Unfold replies"; $("#b-rep").classList.remove("on");
-  $("#b-all").textContent = "Expand details"; $("#b-all").classList.remove("on");
+  $("#b-rep").classList.remove("on");
+  $("#b-all").classList.remove("on");
   modelCache.clear(); HM.clear();
   H.length = 0; OFF = [0]; offValid = 0;
   for (const el of nodes.values()) el.remove();
   nodes.clear(); sc.scrollTop = 0;
-  document.title = name + " · Session Viewer";
+  $("#title").textContent = name || "Session";
+  if (opt.mode !== "modal") document.title = (name || "Session") + " · Session";
   $("#prog").style.width = "0";
 }
 function softRebuild() { // throttled, for streaming batches
@@ -665,7 +705,7 @@ function softRebuild() { // throttled, for streaming batches
 }
 function start(msg, name) {
   reset(name);
-  const url = URL.createObjectURL(new Blob([$("#w").textContent], { type: "text/javascript" }));
+  const url = URL.createObjectURL(new Blob([opt.workerSource], { type: "text/javascript" }));
   worker = new Worker(url);
   URL.revokeObjectURL(url);
   worker.onmessage = (e) => {
@@ -686,7 +726,8 @@ function start(msg, name) {
       runSearch(false);
     } else if (d.type === "error") {
       S.loading = false; $("#prog").style.width = "0";
-      $("#meta").innerHTML = '<span style="color:var(--bad)">Failed: ' + esc(d.message) + "</span>";
+      $("#title").textContent = "Could not read this session";
+      $("#meta").textContent = d.message;
       schedule();
     }
   };
@@ -697,7 +738,7 @@ function start(msg, name) {
 function loadFile(f) { S.cur = null; start({ file: f }, f.name); }
 function loadSession(id) {
   S.cur = id;
-  history.replaceState(null, "", "#s=" + encodeURIComponent(id));
+  if (opt.mode !== "modal") history.replaceState(null, "", "#s=" + encodeURIComponent(id));
   start({ url: new URL("/api/session?id=" + encodeURIComponent(id), location.href).href }, id.split("/").pop());
   renderSide();
 }
@@ -705,22 +746,33 @@ function loadSession(id) {
 $("#b-open").onclick = () => $("#file").click();
 $("#file").onchange = (e) => { if (e.target.files[0]) loadFile(e.target.files[0]); e.target.value = ""; };
 let dragN = 0;
-addEventListener("dragenter", (e) => { e.preventDefault(); dragN++; document.body.classList.add("dragging"); });
-addEventListener("dragleave", () => { if (--dragN <= 0) { dragN = 0; document.body.classList.remove("dragging"); } });
-addEventListener("dragover", (e) => e.preventDefault());
-addEventListener("drop", (e) => {
-  e.preventDefault(); dragN = 0; document.body.classList.remove("dragging");
+on(window, "dragenter", (e) => { if (!top()) return; e.preventDefault(); dragN++; root.classList.add("dragging"); });
+on(window, "dragleave", () => { if (!top()) return; if (--dragN <= 0) { dragN = 0; root.classList.remove("dragging"); } });
+on(window, "dragover", (e) => { if (top()) e.preventDefault(); });
+on(window, "drop", (e) => {
+  if (!top()) return;
+  e.preventDefault(); dragN = 0; root.classList.remove("dragging");
   const f = e.dataTransfer.files[0];
   if (f) loadFile(f);
 });
-addEventListener("paste", (e) => {
-  if (/INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;
+on(window, "paste", (e) => {
+  if (!top() || /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;
+  if (opt.mode === "modal" && !root.contains(document.activeElement) && document.activeElement !== document.body) return;
   const t = e.clipboardData.getData("text");
   if (t && t.includes('"type"')) { S.cur = null; start({ text: t }, "pasted"); }
 });
 
 // ---------- boot ----------
 async function boot() {
+  if (opt.file) { loadFile(opt.file); return; }
+  if (typeof opt.text === "string") { start({ text: opt.text }, opt.name || "session"); $("#aside").classList.add("hide"); return; }
+  if (opt.url) { start({ url: opt.url }, opt.name || "session"); $("#aside").classList.add("hide"); return; }
+  if (opt.mode === "modal") {
+    $("#t-ses").style.display = "none";
+    setSide("turn");
+    $("#aside").classList.add("hide");
+    return;
+  }
   const emb = document.getElementById("data");
   if (emb) { start({ text: emb.textContent }, emb.dataset.name || "session"); $("#aside").classList.add("hide"); return; }
   try {
@@ -741,4 +793,42 @@ async function boot() {
   }
 }
 boot();
-})();
+function destroy() {
+  if (worker) worker.terminate();
+  clearTimeout(rebT);
+  clearTimeout(qt);
+  for (const f of dropL) f();
+}
+return { destroy };
+}
+
+// Fullscreen layer. The library build passes workerSource and css.
+function openViewer(o) {
+  o = o || {};
+  const prev = document.querySelector(".osv.modal");
+  if (prev && prev._close) prev._close();
+  if (o.css && !document.getElementById("osv-css")) {
+    const s = document.createElement("style");
+    s.id = "osv-css";
+    s.textContent = o.css;
+    document.head.appendChild(s);
+  }
+  const host = document.createElement("div");
+  host.className = "osv modal";
+  document.body.appendChild(host);
+  const overflow = document.body.style.overflow;
+  document.body.style.overflow = "hidden";
+  let closed = false;
+  let api;
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    if (api) api.destroy();
+    host.remove();
+    document.body.style.overflow = overflow;
+    if (o.onClose) o.onClose();
+  };
+  host._close = close;
+  api = mount(host, { mode: "modal", workerSource: o.workerSource, file: o.file, text: o.text, url: o.url, name: o.name, close });
+  return { close };
+}

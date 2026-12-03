@@ -1,9 +1,10 @@
 {
   "name": "open-session-viewer",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Lightweight, zero-dependency viewer for Codex session (rollout JSONL) files",
   "type": "module",
   "bin": { "osv": "bin/osv.mjs" },
+  "exports": { ".": "./dist/osv.js" },
   "files": ["bin", "src/parser.js", "dist"],
   "scripts": {
     "build": "node scripts/build.mjs",

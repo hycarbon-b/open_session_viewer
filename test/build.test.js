@@ -14,7 +14,15 @@ test("dist/viewer.html is up to date with src/", () => {
 });
 
 test("bundle is a single small file with valid scripts", () => {
-  assert.ok(Buffer.byteLength(html) < 120 * 1024, "bundle should stay lightweight");
+  assert.ok(Buffer.byteLength(html) < 140 * 1024, "bundle should stay lightweight");
   for (const m of html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)) new Function(m[1]);
   assert.ok(!/<link[^>]+href=|<script[^>]+src=/.test(html), "no external resources");
+});
+
+test("library build exports openSession", async () => {
+  const js = readFileSync(join(root, "dist", "osv.js"), "utf8");
+  assert.ok(Buffer.byteLength(js) < 160 * 1024);
+  assert.match(js, /export function openSession/);
+  const mod = await import("../dist/osv.js");
+  assert.equal(typeof mod.openSession, "function");
 });
