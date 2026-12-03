@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Session Viewer</title>
+<style>/*CSS*/</style>
+</head>
+<body>
+<div id="prog"></div>
+<header>
+<h1>Session Viewer</h1>
+<button id="b-side" title="Toggle sidebar">☰</button>
+<button id="b-open">Open…</button>
+<input type="file" id="file" accept=".jsonl,.json,.txt" hidden>
+<input type="search" id="q" placeholder="Search ( / )" autocomplete="off">
+<span id="cnt"></span><button id="b-prev" title="Previous (Shift+Enter)">↑</button><button id="b-next" title="Next (Enter)">↓</button>
+<span class="grow"></span>
+<button data-f="thinking" class="on">Thinking</button>
+<button data-f="system">System</button>
+<button id="b-rep" title="Unfold / fold every reply's Activity">Unfold replies</button>
+<button id="b-all" title="Expand / collapse every step detail">Expand details</button>
+<button id="b-theme" title="Theme">◐</button>
+<div id="meta"></div>
+</header>
+<main>
+<aside id="aside">
+<div class="tabs"><button id="t-ses" class="on">Sessions</button><button id="t-turn">Turns</button></div>
+<input type="search" id="side-f" placeholder="Filter" autocomplete="off">
+<div id="side-l"></div>
+</aside>
+<div id="sc"><div id="sp"></div>
+<div id="empty"><div><h2>Drop a Codex session here</h2>Drag a <code>rollout-*.jsonl</code> file onto this page, click <b>Open…</b>, or paste its content. Everything is parsed locally in your browser.</div></div>
+</div>
+</main>
+<div id="drop">Drop to open</div>
+<script type="text/js-worker" id="w">/*WORKER*/</script>
+<script>/*APP*/</script>
+</body>
+</html>
