@@ -7,7 +7,11 @@
 ## 使用
 
 ```bash
-# 浏览 ~/.codex/sessions（只监听 127.0.0.1）
+# 从 GitHub 安装（命令是 osv）。#v0.1.0 固定到这次 Release；去掉它则跟踪 main
+npm install -g github:hycarbon-b/open_session_viewer#v0.1.0
+osv
+
+# 从源码：浏览 ~/.codex/sessions（只监听 127.0.0.1）
 node bin/osv.mjs            # 或 npm start / npx osv
 node bin/osv.mjs path/to/rollout-xxx.jsonl      # 直接打开单个文件
 node bin/osv.mjs ~/other/sessions --port 5000 --no-open

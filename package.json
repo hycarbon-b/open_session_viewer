@@ -8,8 +8,17 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "start": "node bin/osv.mjs",
-    "test": "node --test"
+    "test": "node --test",
+    "prepare": "node scripts/build.mjs",
+    "prepack": "node scripts/build.mjs"
   },
   "engines": { "node": ">=18" },
-  "license": "MIT"
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hycarbon-b/open_session_viewer.git"
+  },
+  "homepage": "https://github.com/hycarbon-b/open_session_viewer#readme",
+  "bugs": "https://github.com/hycarbon-b/open_session_viewer/issues",
+  "keywords": ["codex", "session", "jsonl", "viewer", "rollout"]
 }
