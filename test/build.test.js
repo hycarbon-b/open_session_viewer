@@ -9,7 +9,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const html = build();
 
 test("dist/viewer.html is up to date with src/", () => {
-  const dist = readFileSync(join(root, "dist", "viewer.html"), "utf8");
+  const dist = readFileSync(join(root, "dist", "viewer.html"), "utf8").replace(/\r\n/g, "\n");
   assert.equal(dist, html, "run `npm run build` and commit dist/");
 });
 
