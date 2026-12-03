@@ -37,3 +37,19 @@ test("server lists and serves sessions, and refuses everything else", async (t) 
   assert.equal((await get(port, "/", "evil.example.com")).status, 403, "DNS-rebinding guard");
   assert.equal((await get(port, "/")).status, 200);
 });
+
+test("a folder argument lists only the jsonl files in that directory", async (t) => {
+  const root = mkdtempSync(join(tmpdir(), "osv-shallow-"));
+  mkdirSync(join(root, "nested"));
+  writeFileSync(join(root, "top.jsonl"), text);
+  writeFileSync(join(root, "notes.txt"), "skip");
+  writeFileSync(join(root, "nested", "inner.jsonl"), text);
+  const server = createServer(root, { shallow: true });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  t.after(() => server.close());
+  const port = server.address().port;
+
+  const list = JSON.parse((await get(port, "/api/sessions")).body);
+  assert.deepEqual(list.map((s) => s.id), ["top.jsonl"]);
+  assert.equal((await get(port, "/api/session?id=top.jsonl")).status, 200);
+});

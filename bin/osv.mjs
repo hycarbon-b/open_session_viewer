@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // osv            -> serve ~/.codex/sessions on 127.0.0.1 and open the browser
-// osv <dir|file> -> serve that directory (or open that single session)
+// osv <file>     -> open that single session
+// osv <dir>      -> serve the .jsonl files in that directory only (no recursion)
 // osv export <file.jsonl> [-o out.html] -> self-contained HTML, no server needed
 import http from "node:http";
 import { createReadStream, readFileSync, writeFileSync, statSync, realpathSync } from "node:fs";
@@ -23,25 +24,26 @@ export function embedHtml(jsonl, name) {
   return readFileSync(viewerPath, "utf8").replace("<script>", () => tag + "\n<script>");
 }
 
-async function* walk(dir, budget) {
+async function* walk(dir, budget, shallow) {
   let entries;
   try { entries = await readdir(dir, { withFileTypes: true }); } catch { return; }
   for (const e of entries) {
     if (budget.n <= 0) return;
     const p = join(dir, e.name);
-    if (e.isDirectory()) yield* walk(p, budget);
+    if (e.isDirectory()) { if (!shallow) yield* walk(p, budget, false); }
     else if (e.name.endsWith(".jsonl")) { budget.n--; yield p; }
   }
 }
 
-export function createServer(root) {
+export function createServer(root, opt) {
   root = resolve(root);
+  const shallow = !!(opt && opt.shallow);
   const cache = new Map(); // path -> {mtime,size,info}
   const html = () => readFileSync(viewerPath);
 
   async function listSessions() {
     const files = [];
-    for await (const p of walk(root, { n: MAX_LIST })) files.push(p);
+    for await (const p of walk(root, { n: MAX_LIST }, shallow)) files.push(p);
     const out = [];
     let k = 0;
     await Promise.all(Array.from({ length: 16 }, async () => {
@@ -109,10 +111,12 @@ async function main(argv) {
   const codexHome = process.env.CODEX_HOME || join(homedir(), ".codex");
   let target = resolve(pos[0] || join(codexHome, "sessions"));
   let hash = "";
+  let shallow = false;
   const st = await stat(target).catch(() => null);
   if (!st) { console.error("not found: " + target); process.exit(1); }
   if (st.isFile()) { hash = "#s=" + encodeURIComponent(basename(target)); target = dirname(target); }
-  const server = createServer(target);
+  else if (pos[0]) shallow = true;
+  const server = createServer(target, { shallow });
   server.on("error", (e) => { console.error(e.code === "EADDRINUSE" ? `port ${port} in use (try --port N)` : e.message); process.exit(1); });
   server.listen(port, "127.0.0.1", () => {
     const url = `http://127.0.0.1:${port}/${hash}`;

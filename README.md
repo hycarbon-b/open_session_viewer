@@ -8,11 +8,11 @@
 
 ```bash
 # 从 GitHub 安装命令行（命令是 osv）
-npm install -g github:hycarbon-b/open_session_viewer#v0.2.1
+npm install -g github:hycarbon-b/open_session_viewer#v0.2.2
 osv
 
 # 嵌进自己的页面：全屏层，右上角关闭
-npm install github:hycarbon-b/open_session_viewer#v0.2.1
+npm install github:hycarbon-b/open_session_viewer#v0.2.2
 ```
 
 ```js
@@ -29,7 +29,7 @@ view.close();
 # 从源码：浏览 ~/.codex/sessions（只监听 127.0.0.1）
 node bin/osv.mjs            # 或 npm start / npx osv
 node bin/osv.mjs path/to/rollout-xxx.jsonl      # 直接打开单个文件
-node bin/osv.mjs ~/other/sessions --port 5000 --no-open
+node bin/osv.mjs ~/other/sessions --port 5000 --no-open   # 只列这一层的 .jsonl，不进入子目录
 
 # 导出为自包含 HTML（数据内嵌，可直接发给别人，离线打开）
 node bin/osv.mjs export rollout-xxx.jsonl -o session.html
