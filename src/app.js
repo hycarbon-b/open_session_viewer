@@ -63,7 +63,14 @@ const plural = (n, w, p) => n + " " + (n === 1 ? w : p || w + "s");
 const reEsc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const hl = (html) => (S.qre ? html.replace(/(^|>)([^<]+)/g, (m, a, t) => a + t.replace(S.qre, "<mark>$&</mark>")) : html);
 const stripAnsi = (s) => String(s || "").replace(/\u001b\[[0-9;?]*[ -/]*[@-~]/g, "");
-const imgs = (list) => (list || []).filter(Boolean).map((u) => '<img loading="lazy" src="' + esc(u) + '">').join("");
+const imgUrls = (list) => (list || []).filter(Boolean);
+const imgs = (list) => imgUrls(list).map((u) => '<img loading="lazy" src="' + esc(u) + '">').join("");
+const isViewImage = (st) => st.kind === "image" || (st.kind === "generic" && /(^|\.)view_image$/i.test(st.name || ""));
+const thumbRow = (list) => {
+  const urls = imgUrls(list);
+  if (!urls.length) return "";
+  return '<div class="thumbs">' + urls.map((u) => '<img loading="lazy" alt="" src="' + esc(u) + '">').join("") + "</div>";
+};
 
 // ---------- disclosure: reader's choice > failure latch > default ----------
 const chosen = (key) => S.choice.get(key);
@@ -193,7 +200,8 @@ function stepRow(r) {
   const open = stepOpen(st);
   const expandable = st.kind !== "web" && st.kind !== "agent" && st.kind !== "line";
   const body = open && expandable ? '<div class="panel">' + stepBody(st) + "</div>" : "";
-  return '<div class="in ' + cls + (body ? " hasbody" : "") + '"><span class="mk' + (r.child ? " dot" : "") + '"></span>' + stepHead(st, open) + body + "</div>";
+  const thumbs = !body && isViewImage(st) ? thumbRow(st.images) : "";
+  return '<div class="in ' + cls + (body ? " hasbody" : "") + '"><span class="mk' + (r.child ? " dot" : "") + '"></span>' + stepHead(st, open) + thumbs + body + "</div>";
 }
 
 function groupRow(r) {
@@ -351,7 +359,13 @@ const HM = new Map();      // measured height by row key
 let OFF = [0], offValid = 0;
 const nodes = new Map();
 let raf = 0;
-const heightFor = (r) => HM.get(r.key) || EST[r.t] || 36;
+const heightFor = (r) => {
+  const known = HM.get(r.key);
+  if (known) return known;
+  let h = EST[r.t] || 36;
+  if (r.t === "step" && isViewImage(r.step) && !stepOpen(r.step) && imgUrls(r.step.images).length) h += 82;
+  return h;
+};
 function offsetOf(i) {
   if (i > offValid) { for (let k = offValid; k < i; k++) OFF[k + 1] = OFF[k] + H[k]; offValid = i; }
   return OFF[i];

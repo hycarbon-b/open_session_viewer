@@ -1,6 +1,6 @@
 {
   "name": "open-session-viewer",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Lightweight, zero-dependency viewer for Codex session (rollout JSONL) files",
   "type": "module",
   "bin": { "osv": "bin/osv.mjs" },

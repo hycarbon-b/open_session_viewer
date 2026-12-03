@@ -8,11 +8,11 @@
 
 ```bash
 # 从 GitHub 安装命令行（命令是 osv）
-npm install -g github:hycarbon-b/open_session_viewer#v0.2.0
+npm install -g github:hycarbon-b/open_session_viewer#v0.2.1
 osv
 
 # 嵌进自己的页面：全屏层，右上角关闭
-npm install github:hycarbon-b/open_session_viewer#v0.2.0
+npm install github:hycarbon-b/open_session_viewer#v0.2.1
 ```
 
 ```js

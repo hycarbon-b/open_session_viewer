@@ -42,6 +42,26 @@ test("buildReply: steps, answer, foldability, failure recovery", () => {
   assert.equal(m.elapsed, 12000);
 });
 
+test("view_image keeps its pictures on the image step", () => {
+  const img = "data:image/png;base64,iVBORw0KGgo=";
+  const line = (p) => JSON.stringify({ timestamp: "2026-07-20T08:40:00Z", type: "response_item", payload: p });
+  const text = [
+    line({ type: "function_call", name: "view_image", call_id: "c", arguments: JSON.stringify({ path: "/tmp/shot.png" }) }),
+    line({ type: "function_call_output", call_id: "c", output: [{ type: "input_image", image_url: img }, { type: "input_image", image_url: img }] }),
+    line({ type: "custom_tool_call", name: "exec", call_id: "s", input: "await tools.view_image({path:\"/tmp/a.png\"});\nawait tools.exec_command({cmd:\"echo hi\"});\n" }),
+    line({ type: "custom_tool_call_output", call_id: "s", output: [{ type: "input_text", text: "Script completed\nWall time 0.0 seconds\nOutput:\n" }, { type: "input_image", image_url: img }] }),
+  ].join("\n");
+  const { items } = parseText(text);
+  const steps = buildReply(items, []).steps;
+  const direct = steps.find((s) => s.kind === "generic" && s.name === "view_image");
+  const viewed = steps.find((s) => s.kind === "image");
+  const cmd = steps.find((s) => s.kind === "command");
+  assert.equal(direct.images.filter(Boolean).length, 2);
+  assert.equal(viewed.target, "/tmp/a.png");
+  assert.equal(viewed.images.filter(Boolean).length, 1);
+  assert.equal(cmd.images.filter(Boolean).length, 0);
+});
+
 test("explore steps are grouped and labelled", () => {
   const { items } = parseText(text);
   const m = buildReply(items.filter((i) => i.kind !== "user" && i.kind !== "turn"), []);

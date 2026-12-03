@@ -310,7 +310,8 @@ function scriptCallSteps(call, k, sc, steps, running, callErr) {
   const last = made[made.length - 1];
   if (!single && out) last.scriptOut = out;
   if (!single && callErr && last.status === "ok") last.status = "failed";
-  if (call.output && call.output.images.some(Boolean)) last.images = [...(last.images || []), ...call.output.images];
+  const pictured = [...made].reverse().find((s) => s.kind === "image") || last;
+  if (pictured && call.output && call.output.images.some(Boolean)) pictured.images = [...(pictured.images || []), ...call.output.images];
   if (cell) last.cell = cell;
 }
 
@@ -371,6 +372,7 @@ function callSteps(call, k, steps) {
   if (kids.length) { // code-mode script: show the real calls it made, not the JS
     const out = call.output && call.output.text || "";
     const hasCmdOut = kids.some((c) => c.kind === "command" && c.output);
+    const made = [];
     kids.forEach((c, n) => {
       const key = k + "." + n, last = n === kids.length - 1;
       let st;
@@ -382,12 +384,12 @@ function callSteps(call, k, steps) {
       else return;
       if (last && callErr && st.status === "ok") st.status = "failed";
       if (last) { const cell = /cell ID (\S+)/.exec((call.output && call.output.status) || "")?.[1]; if (cell) st.cell = cell; }
-      if (last) { // script-level output the children don't carry
-        if (!hasCmdOut && out && st.kind !== "command") st.scriptOut = out;
-        if (call.output && call.output.images.some(Boolean)) st.images = [...(st.images || []), ...call.output.images];
-      }
+      if (last && !hasCmdOut && out && st.kind !== "command") st.scriptOut = out;
+      made.push(st);
       steps.push(st);
     });
+    const pictured = [...made].reverse().find((s) => s.kind === "image") || made[made.length - 1];
+    if (pictured && call.output && call.output.images.some(Boolean)) pictured.images = [...(pictured.images || []), ...call.output.images];
     return;
   }
   if (call.custom && call.name === "exec") {
